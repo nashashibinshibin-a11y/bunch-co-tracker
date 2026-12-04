@@ -89,37 +89,44 @@ export const RtoScreen: React.FC<RtoScreenProps> = ({ onAddRto, onEditItem }) =>
             <p className="text-xs text-muted mt-1">Nice! Returned parcels you log here reduce Net Profit.</p>
           </div>
         ) : (
-          <ul className="rounded-2xl bg-card border border-line shadow-soft divide-y divide-line overflow-hidden">
+          <ul className="space-y-2.5">
             {rtoItems.map((item) => (
-              <li key={item.key} className="px-4 py-3 flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-loss-bg text-loss flex items-center justify-center shrink-0">
-                  <Undo2 className="w-4 h-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-bold text-navy truncate">
-                    {productName.get(item.productId) ?? 'Deleted product'}
+              <li
+                key={item.key}
+                className="rounded-2xl bg-card border border-line shadow-soft p-3.5 space-y-2.5"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-loss-bg text-loss flex items-center justify-center shrink-0">
+                    <Undo2 className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14px] font-bold text-navy truncate">
+                      {productName.get(item.productId) ?? 'Deleted product'}
+                    </div>
+                    <div className="text-[12px] text-muted truncate">
+                      {formatRelativeDate(item.date)}
+                      {item.source === 'daily' ? ' · from day log' : ''}
+                      {item.note ? ` · ${item.note}` : ''}
+                    </div>
                   </div>
-                  <div className="text-[11.5px] text-muted truncate">
-                    {formatRelativeDate(item.date)}
-                    {item.source === 'daily' ? ' · from day log' : ''}
-                    {item.note ? ` · ${item.note}` : ''}
-                  </div>
+                  <span className="font-display text-[17px] font-bold text-loss num shrink-0">
+                    -{formatINR(item.amount)}
+                  </span>
                 </div>
-                <span className="font-display font-bold text-loss num shrink-0">-{formatINR(item.amount)}</span>
-                <div className="flex shrink-0">
+                <div className="flex justify-end gap-2 pt-2 border-t border-line/70">
                   <button
                     type="button"
                     onClick={() => onEditItem(item)}
                     aria-label="Edit"
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-[#94A3B8] active:bg-app active:text-navy"
+                    className="h-10 px-3 rounded-xl bg-app border border-line text-[12px] font-semibold text-navy inline-flex items-center gap-1.5 select-none cursor-pointer active:bg-line active:scale-95 transition"
                   >
-                    <Pencil className="w-4 h-4" />
+                    <Pencil className="w-3.5 h-3.5 text-muted" /> Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => removeItem(item)}
                     aria-label="Delete"
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-[#94A3B8] active:bg-loss-bg active:text-loss"
+                    className="w-10 h-10 rounded-xl bg-loss-bg border border-[#FECACA] flex items-center justify-center text-loss select-none cursor-pointer active:scale-95 transition"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

@@ -57,7 +57,7 @@ export const ProductScreen: React.FC<ProductScreenProps> = ({
           <button
             type="button"
             onClick={onEditProduct}
-            className="h-9 px-3 rounded-full bg-app border border-line text-[12px] font-bold text-navy inline-flex items-center gap-1.5 shrink-0 active:scale-95"
+            className="h-11 px-4 rounded-full bg-app border border-line text-[13px] font-bold text-navy inline-flex items-center gap-1.5 shrink-0 select-none cursor-pointer active:bg-line active:scale-95 transition"
           >
             <Pencil className="w-3.5 h-3.5" /> Edit
           </button>
@@ -121,17 +121,23 @@ export const ProductScreen: React.FC<ProductScreenProps> = ({
               e.kind === 'rto' ? (
                 <li
                   key={e.id}
-                  className="rounded-2xl bg-card border border-[#FECACA] px-4 py-3 flex items-center gap-3"
+                  className="rounded-2xl bg-card border border-[#FECACA] p-3.5 space-y-2.5"
                 >
-                  <span className="w-9 h-9 rounded-xl bg-loss-bg text-loss flex items-center justify-center shrink-0">
-                    <Undo2 className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13.5px] font-bold text-navy">{formatRelativeDate(e.date)} · RTO</div>
-                    {e.note && <div className="text-[11.5px] text-muted truncate">{e.note}</div>}
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-loss-bg text-loss flex items-center justify-center shrink-0">
+                      <Undo2 className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13.5px] font-bold text-navy">{formatRelativeDate(e.date)} · RTO</div>
+                      {e.note && <div className="text-[12px] text-muted truncate">{e.note}</div>}
+                    </div>
+                    <span className="font-display text-[17px] font-bold text-loss num shrink-0">
+                      -{formatINR(toNumber(e.amount))}
+                    </span>
                   </div>
-                  <span className="font-display font-bold text-loss num">-{formatINR(toNumber(e.amount))}</span>
-                  <Actions onEdit={() => onEditEntry(e)} onDelete={() => deleteEntry(e.id)} />
+                  <div className="flex justify-end pt-2 border-t border-line/70">
+                    <Actions onEdit={() => onEditEntry(e)} onDelete={() => deleteEntry(e.id)} />
+                  </div>
                 </li>
               ) : (
                 <DayCard key={e.id} entry={e} onEdit={() => onEditEntry(e)} onDelete={() => deleteEntry(e.id)} />
@@ -183,20 +189,20 @@ const DayCard: React.FC<{ entry: Entry; onEdit: () => void; onDelete: () => void
 };
 
 const Actions: React.FC<{ onEdit: () => void; onDelete: () => void }> = ({ onEdit, onDelete }) => (
-  <div className="flex gap-0.5 shrink-0">
+  <div className="flex gap-2 shrink-0">
     <button
       type="button"
       onClick={onEdit}
       aria-label="Edit"
-      className="w-9 h-9 rounded-full flex items-center justify-center text-[#94A3B8] active:bg-app active:text-navy"
+      className="h-10 px-3 rounded-xl bg-app border border-line text-[12px] font-semibold text-navy inline-flex items-center gap-1.5 select-none cursor-pointer active:bg-line active:scale-95 transition"
     >
-      <Pencil className="w-4 h-4" />
+      <Pencil className="w-3.5 h-3.5 text-muted" /> Edit
     </button>
     <button
       type="button"
       onClick={onDelete}
       aria-label="Delete"
-      className="w-9 h-9 rounded-full flex items-center justify-center text-[#94A3B8] active:bg-loss-bg active:text-loss"
+      className="w-10 h-10 rounded-xl bg-loss-bg border border-[#FECACA] flex items-center justify-center text-loss select-none cursor-pointer active:scale-95 transition"
     >
       <Trash2 className="w-4 h-4" />
     </button>

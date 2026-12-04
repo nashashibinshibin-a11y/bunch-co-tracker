@@ -53,11 +53,18 @@ export const RtoFormSheet: React.FC<RtoFormSheetProps> = ({ editingEntry, preset
       title={isEdit ? 'Edit RTO Loss' : 'Add RTO Loss'}
       subtitle="Deducted from Net Profit automatically"
       onClose={onClose}
+      footer={
+        products.length > 0 ? (
+          <PrimaryButton type="submit" form="rto-form">
+            {isEdit ? 'Save Changes' : 'Save RTO Loss'}
+          </PrimaryButton>
+        ) : undefined
+      }
     >
       {products.length === 0 ? (
         <p className="text-sm text-muted text-center py-6">Create a product first, then log its RTO losses.</p>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form id="rto-form" onSubmit={submit} className="space-y-4">
           <div>
             <FieldLabel>Product</FieldLabel>
             <div className="flex flex-wrap gap-2">
@@ -68,7 +75,7 @@ export const RtoFormSheet: React.FC<RtoFormSheetProps> = ({ editingEntry, preset
                     key={p.id}
                     type="button"
                     onClick={() => setProductId(p.id)}
-                    className={`max-w-full h-10 pl-3 pr-3.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 transition active:scale-95 ${
+                    className={`max-w-full h-11 pl-3.5 pr-4 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 select-none cursor-pointer transition active:scale-95 ${
                       active ? 'bg-navy border-navy text-white' : 'bg-card border-line text-navy'
                     }`}
                   >
@@ -80,7 +87,7 @@ export const RtoFormSheet: React.FC<RtoFormSheetProps> = ({ editingEntry, preset
             </div>
           </div>
 
-          <NumberField label="RTO Loss Amount" money value={amount} onChange={setAmount} tone="loss" autoFocus={!isEdit} />
+          <NumberField label="RTO Loss Amount" money value={amount} onChange={setAmount} tone="loss" />
 
           <div className="space-y-3">
             <div>
@@ -94,8 +101,6 @@ export const RtoFormSheet: React.FC<RtoFormSheetProps> = ({ editingEntry, preset
               <TextInput id="rto-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 2 parcels returned…" />
             </div>
           </div>
-
-          <PrimaryButton type="submit">{isEdit ? 'Save Changes' : 'Save RTO Loss'}</PrimaryButton>
         </form>
       )}
     </BottomSheet>

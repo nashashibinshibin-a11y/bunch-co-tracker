@@ -57,13 +57,17 @@ export const ProductFormSheet: React.FC<ProductFormSheetProps> = ({ product, onC
       title={isEdit ? 'Edit Product' : 'New Product'}
       subtitle={isEdit ? 'Price changes apply to new daily logs' : '1 campaign = 1 product'}
       onClose={onClose}
+      footer={
+        <PrimaryButton type="submit" form="product-form">
+          {isEdit ? 'Save Changes' : 'Create Product'}
+        </PrimaryButton>
+      }
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form id="product-form" onSubmit={submit} className="space-y-4">
         <div>
           <FieldLabel htmlFor="product-name">Product / Campaign Name</FieldLabel>
           <TextInput
             id="product-name"
-            autoFocus={!isEdit}
             value={name}
             maxLength={48}
             onChange={(e) => setName(e.target.value)}
@@ -94,25 +98,23 @@ export const ProductFormSheet: React.FC<ProductFormSheetProps> = ({ product, onC
           <StatusPicker value={status} onChange={setStatus} />
         </div>
 
-        <PrimaryButton type="submit">{isEdit ? 'Save Changes' : 'Create Product'}</PrimaryButton>
-
         {product && (
           <button
             type="button"
             onClick={() => {
               if (!confirmDelete) {
                 setConfirmDelete(true);
-                window.setTimeout(() => setConfirmDelete(false), 3000);
+                window.setTimeout(() => setConfirmDelete(false), 3500);
                 return;
               }
               deleteProduct(product.id);
               onDeleted?.();
             }}
-            className={`w-full h-11 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            className={`w-full h-12 rounded-xl border text-[13px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer transition ${
               confirmDelete ? 'bg-loss text-white border-loss' : 'bg-card text-loss border-[#FECACA]'
             }`}
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
             {confirmDelete ? `Tap again to delete product + ${logCount} logs` : 'Delete product'}
           </button>
         )}

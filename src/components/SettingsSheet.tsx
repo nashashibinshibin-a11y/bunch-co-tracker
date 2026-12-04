@@ -70,16 +70,39 @@ export const SettingsSheet: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           <button
             type="button"
             onClick={async () => {
+              let ok = false;
               try {
-                await navigator.clipboard.writeText(schemaSql);
+                if (navigator.clipboard && window.isSecureContext) {
+                  await navigator.clipboard.writeText(schemaSql);
+                  ok = true;
+                }
+              } catch {
+                ok = false;
+              }
+              if (!ok) {
+                try {
+                  const ta = document.createElement('textarea');
+                  ta.value = schemaSql;
+                  ta.style.position = 'fixed';
+                  ta.style.opacity = '0';
+                  document.body.appendChild(ta);
+                  ta.focus();
+                  ta.select();
+                  ok = document.execCommand('copy');
+                  document.body.removeChild(ta);
+                } catch {
+                  ok = false;
+                }
+              }
+              if (ok) {
                 setCopied(true);
                 showToast('SQL script copied', 'success');
                 window.setTimeout(() => setCopied(false), 2000);
-              } catch {
+              } else {
                 showToast('Copy failed — open supabase/schema.sql', 'warning');
               }
             }}
-            className={`${ghostBtn} w-full flex items-center justify-center gap-1.5`}
+            className={`${ghostBtn} w-full flex items-center justify-center gap-1.5 cursor-pointer`}
           >
             {copied ? <Check className="w-4 h-4 text-profit" /> : <Copy className="w-4 h-4" />}
             {copied ? 'Copied!' : 'Copy Supabase SQL setup script'}

@@ -28,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onBack, title })
               type="button"
               onClick={onBack}
               aria-label="Back"
-              className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-navy active:bg-app"
+              className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-navy active:bg-app active:scale-95 cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onBack, title })
           type="button"
           onClick={onOpenSettings}
           aria-label="Settings"
-          className="relative w-10 h-10 shrink-0 rounded-full bg-app border border-line flex items-center justify-center text-muted hover:text-navy active:scale-95 transition"
+          className="relative w-11 h-11 shrink-0 rounded-full bg-app border border-line flex items-center justify-center text-muted hover:text-navy active:bg-line active:scale-95 cursor-pointer transition"
         >
           <Settings className="w-[18px] h-[18px]" />
           {syncDot && (

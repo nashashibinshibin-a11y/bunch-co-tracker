@@ -17,7 +17,6 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
   const { addEntry, updateEntry, entries, showToast } = useTracker();
   const isEdit = Boolean(editingEntry);
 
-  // Unit prices are snapshotted on the log; new logs use the product's current prices
   const sellingPrice = editingEntry?.sellingPrice ?? product.sellingPrice;
   const supplierPrice = editingEntry?.supplierPrice ?? product.supplierPrice;
 
@@ -94,8 +93,17 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
   };
 
   return (
-    <BottomSheet title={isEdit ? 'Edit Day Log' : 'Log Today'} subtitle={product.name} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3.5">
+    <BottomSheet
+      title={isEdit ? 'Edit Day Log' : 'Log Today'}
+      subtitle={product.name}
+      onClose={onClose}
+      footer={
+        <PrimaryButton type="submit" form="daily-log-form">
+          {isEdit ? 'Save Changes' : 'Save Day Log'}
+        </PrimaryButton>
+      }
+    >
+      <form id="daily-log-form" onSubmit={submit} className="space-y-3.5">
         <div>
           <FieldLabel htmlFor="log-date">Date</FieldLabel>
           <TextInput
@@ -112,7 +120,7 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
           )}
         </div>
 
-        <NumberField label="Daily Ad Spend" money value={adSpend} onChange={setAdSpend} autoFocus={!isEdit} />
+        <NumberField label="Daily Ad Spend" money value={adSpend} onChange={setAdSpend} />
         <div className="grid grid-cols-2 gap-2.5">
           <NumberField label="COD Orders" value={cod} onChange={setCod} />
           <NumberField label="Prepaid Orders" value={prepaid} onChange={setPrepaid} />
@@ -122,7 +130,7 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
         {/* Auto calculation */}
         <div className="rounded-2xl bg-card border border-line shadow-soft overflow-hidden">
           <div className="px-4 py-3 space-y-1.5 text-[13px]">
-            <Row label={`Orders`} value={formatCount(calc.orders)} />
+            <Row label="Orders" value={formatCount(calc.orders)} />
             <Row
               label={`Revenue${showOverride && revenueOverride !== '' ? ' (manual)' : ` (${calc.orders} × ${formatINR(sellingPrice)})`}`}
               value={formatINR(calc.revenue)}
@@ -154,7 +162,7 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
 
         {/* Manual override */}
         {showOverride ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2.5">
               <NumberField
                 label="Revenue"
@@ -178,18 +186,18 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
                 setRevenueOverride('');
                 setCostOverride('');
               }}
-              className="text-[12px] font-semibold text-muted inline-flex items-center gap-1"
+              className="w-full h-11 px-3.5 rounded-xl bg-card border border-line text-[13px] font-semibold text-muted inline-flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Use auto calculation
+              <RotateCcw className="w-4 h-4" /> Use auto calculation
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setShowOverride(true)}
-            className="text-[12px] font-semibold text-brand inline-flex items-center gap-1"
+            className="w-full h-11 px-3.5 rounded-xl bg-[#FFF1EA] border border-[#FED7C3] text-[13px] font-semibold text-brand inline-flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" /> Adjust revenue / supplier cost manually
+            <SlidersHorizontal className="w-4 h-4" /> Adjust revenue / supplier cost manually
           </button>
         )}
 
@@ -199,8 +207,6 @@ export const DailyLogSheet: React.FC<DailyLogSheetProps> = ({ product, editingEn
           </FieldLabel>
           <TextInput id="log-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Creative, audience…" />
         </div>
-
-        <PrimaryButton type="submit">{isEdit ? 'Save Changes' : 'Save Day Log'}</PrimaryButton>
       </form>
     </BottomSheet>
   );

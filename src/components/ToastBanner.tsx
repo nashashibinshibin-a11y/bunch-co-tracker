@@ -15,12 +15,12 @@ export const ToastBanner: React.FC = () => {
 
   return (
     <div
-      className="fixed left-1/2 -translate-x-1/2 w-full max-w-[480px] px-4 z-[60] pointer-events-none animate-fade-in"
-      style={{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}
+      className="fixed left-1/2 -translate-x-1/2 w-full max-w-[460px] px-4 z-[70] pointer-events-none animate-fade-in"
+      style={{ top: 'calc(12px + env(safe-area-inset-top, 0px))' }}
     >
       <div
         role="status"
-        className="pointer-events-auto pl-3.5 pr-2 py-2 rounded-2xl bg-navy text-white shadow-lift flex items-center justify-between gap-2.5"
+        className="pointer-events-auto pl-3.5 pr-2 py-2.5 rounded-2xl bg-navy text-white shadow-lift flex items-center justify-between gap-2.5"
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
@@ -34,13 +34,18 @@ export const ToastBanner: React.FC = () => {
                 toast.undoAction?.();
                 dismissToast();
               }}
-              className="h-8 px-3 rounded-lg bg-brand text-white text-xs font-bold active:scale-95"
+              className="h-9 px-3.5 rounded-xl bg-brand text-white text-xs font-bold active:scale-95 cursor-pointer"
             >
               Undo
             </button>
           )}
-          <button type="button" onClick={dismissToast} aria-label="Dismiss" className="p-2 text-white/60">
-            <X className="w-3.5 h-3.5" />
+          <button
+            type="button"
+            onClick={dismissToast}
+            aria-label="Dismiss"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-white/70 active:bg-white/10 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>

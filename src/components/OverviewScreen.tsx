@@ -106,7 +106,7 @@ export const OverviewScreen: React.FC<OverviewScreenProps> = ({ onOpenProduct, o
           <button
             type="button"
             onClick={onNewProduct}
-            className="h-9 px-3.5 rounded-full bg-brand text-white text-[12.5px] font-bold inline-flex items-center gap-1 shadow-cta active:scale-95 transition"
+            className="h-11 px-4 rounded-full bg-brand text-white text-[13px] font-bold inline-flex items-center gap-1.5 shadow-cta select-none cursor-pointer active:scale-95 transition"
           >
             <Plus className="w-4 h-4" strokeWidth={2.75} /> New Product
           </button>

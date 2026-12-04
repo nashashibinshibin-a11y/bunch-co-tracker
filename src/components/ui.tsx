@@ -67,7 +67,7 @@ export const StatusPicker: React.FC<{ value: ProductStatus; onChange: (s: Produc
         key={s.id}
         type="button"
         onClick={() => onChange(s.id)}
-        className={`h-10 px-1 rounded-xl border text-[11.5px] sm:text-[12px] font-bold truncate transition active:scale-95 ${
+        className={`h-11 px-1 rounded-xl border text-[11.5px] sm:text-[12px] font-bold truncate select-none cursor-pointer transition active:scale-95 ${
           value === s.id ? s.chip : 'bg-card border-line text-muted'
         }`}
       >
@@ -84,7 +84,7 @@ const DATE_OPTIONS: DateFilter[] = ['today', 'week', 'month', 'all'];
 export const DateFilterBar: React.FC = () => {
   const { dateFilter, setDateFilter } = useTracker();
   return (
-    <div role="tablist" aria-label="Date range" className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#E8EDF4]">
+    <div role="tablist" aria-label="Date range" className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#E8EDF4]">
       {DATE_OPTIONS.map((id) => (
         <button
           key={id}
@@ -92,7 +92,7 @@ export const DateFilterBar: React.FC = () => {
           role="tab"
           aria-selected={dateFilter === id}
           onClick={() => setDateFilter(id)}
-          className={`h-9 rounded-lg text-[11px] sm:text-[12px] font-semibold truncate px-1 transition ${
+          className={`h-10 rounded-xl text-[11.5px] sm:text-[12px] font-semibold truncate px-1 select-none cursor-pointer transition active:scale-[0.97] ${
             dateFilter === id ? 'bg-card text-navy shadow-soft' : 'text-muted'
           }`}
         >
@@ -109,8 +109,9 @@ export const BottomSheet: React.FC<{
   title: string;
   subtitle?: React.ReactNode;
   onClose: () => void;
+  footer?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, subtitle, onClose, children }) => {
+}> = ({ title, subtitle, onClose, footer, children }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -124,12 +125,16 @@ export const BottomSheet: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <div className="absolute inset-0 bg-navy/35 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
+      {/* Backdrop blocks background scroll on iOS */}
+      <div
+        className="absolute inset-0 bg-navy/40 backdrop-blur-[2px] touch-none animate-fade-in"
+        onClick={onClose}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-[480px] max-h-[92dvh] bg-app rounded-t-[28px] shadow-lift flex flex-col animate-slide-up"
+        className="relative w-full max-w-[480px] max-h-[90dvh] bg-app rounded-t-[28px] shadow-lift flex flex-col animate-fade-in overflow-hidden"
       >
         <div className="bg-card rounded-t-[28px] border-b border-line px-5 pt-2.5 pb-3.5 shrink-0">
           <div className="w-10 h-1 rounded-full bg-line mx-auto mb-3" />
@@ -142,15 +147,32 @@ export const BottomSheet: React.FC<{
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="w-9 h-9 shrink-0 rounded-full bg-app border border-line flex items-center justify-center text-muted active:scale-95"
+              className="w-11 h-11 -mr-1 shrink-0 rounded-full bg-app border border-line flex items-center justify-center text-muted active:bg-line active:scale-95 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
-        <div className="overflow-y-auto overscroll-contain no-scrollbar px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+
+        <div
+          className="overflow-y-auto overscroll-contain touch-pan-y no-scrollbar px-5 pt-4 flex-1"
+          style={{
+            paddingBottom: footer
+              ? '1.25rem'
+              : 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+          }}
+        >
           {children}
         </div>
+
+        {footer && (
+          <div
+            className="shrink-0 bg-card border-t border-line px-5 pt-3"
+            style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom, 0px))' }}
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -179,11 +201,10 @@ export const NumberField: React.FC<{
   money?: boolean;
   hint?: string;
   placeholder?: string;
-  autoFocus?: boolean;
   tone?: 'default' | 'loss';
-}> = ({ label, value, onChange, money, hint, placeholder = '0', autoFocus, tone = 'default' }) => (
+}> = ({ label, value, onChange, money, hint, placeholder = '0', tone = 'default' }) => (
   <label
-    className={`block rounded-2xl bg-card border border-line shadow-soft px-3.5 py-2.5 transition focus-within:ring-4 ${
+    className={`block rounded-2xl bg-card border border-line shadow-soft px-3.5 py-3 cursor-text select-none transition focus-within:ring-4 ${
       tone === 'loss'
         ? 'focus-within:border-loss focus-within:ring-loss/15'
         : 'focus-within:border-brand focus-within:ring-brand/15'
@@ -199,11 +220,11 @@ export const NumberField: React.FC<{
         type="text"
         inputMode="numeric"
         pattern="[0-9]*"
-        autoFocus={autoFocus}
+        enterKeyHint="done"
         value={value}
         onChange={(e) => onChange(digitsOnly(e.target.value))}
         placeholder={placeholder}
-        className="w-full min-w-0 bg-transparent font-display text-[22px] font-bold text-navy num placeholder:text-[#CBD5E1] focus:outline-none"
+        className="w-full min-w-0 bg-transparent font-display text-[22px] font-bold text-navy num placeholder:text-[#CBD5E1] select-text focus:outline-none"
       />
     </span>
   </label>
@@ -223,7 +244,7 @@ export const PrimaryButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElemen
 }) => (
   <button
     {...props}
-    className={`w-full h-13 rounded-2xl bg-brand text-white text-[15px] font-bold shadow-cta hover:brightness-105 active:scale-[0.98] transition disabled:opacity-50 ${className}`}
+    className={`w-full h-[52px] rounded-2xl bg-brand text-white text-[15px] font-bold shadow-cta select-none cursor-pointer hover:brightness-105 active:scale-[0.98] active:brightness-95 transition disabled:opacity-50 ${className}`}
   >
     {children}
   </button>
