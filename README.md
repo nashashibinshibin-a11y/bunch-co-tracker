@@ -1,6 +1,14 @@
 # bunch & co Tracker
 
-A light-mode, mobile-first Progressive Web App (PWA) for **bunch & co** to track high-level daily and campaign results per product — product condition (`Testing`, `Winning`, `Scaling`, `Paused`), total revenue, spend, pending COD/settlements, RTO/loss, net profit, ROAS/ROI, and partner out-of-pocket splits in real time.
+A light-mode, mobile-first Progressive Web App (PWA) for **bunch & co** (Founders: **Shibin & Shamil**) built around a simple **1 Campaign = 1 Product** daily tracking workflow.
+
+## Features
+
+- **Opens directly to the dashboard** (no PIN or login wall)
+- **Overview**: Date filter (`Today | This Week | This Month | All Time`), Net Profit / Loss hero card, Total Ad Spend, Total Orders (COD vs. Prepaid), Total RTO Losses, and Products (Campaigns) list
+- **Inside a Product**: Tap any product to see its totals, log daily results (Date, Daily Ad Spend, COD Orders, Prepaid Orders, optional RTO Loss) with auto-calculated Revenue, Supplier Cost, and Net Profit (plus manual override), and browse its day-by-day history
+- **Dedicated RTO Losses Tab**: Track total RTO losses across all products, view the RTO log, and add standalone RTO entries that automatically deduct from Net Profit
+- **Real-Time Sync (Supabase)**: Connect Supabase in **Settings** (or via `.env`) so Shibin & Shamil see the exact same live data on both phones
 
 ## Quick Start
 
@@ -9,20 +17,13 @@ npm install
 npm run dev
 ```
 
-- **Default Demo PIN**: `1234` *(change anytime in **Settings → 4-Digit Lock PIN**)*
-- **Sample Data**: Pre-seeded with 3 realistic product campaigns (`Hair Comb - Main`, `Hair Comb - English Ad`, `Posture Corrector - Reels`). Tap **Settings → Clear Sample Data** whenever you are ready to log live numbers.
-
-## Real-Time Sync Across Both Partners' Phones (Supabase)
-
-Works locally out of the box (including instant cross-tab sync) and upgrades to live cloud sync via **Supabase Realtime**:
+## Real-Time Sync Setup (Supabase)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in Supabase and run [`supabase/schema.sql`](./supabase/schema.sql) (or tap **Copy Supabase SQL setup script** inside **Settings**).
-3. Either:
-   - Paste your **Project URL** and **Anon Public Key** directly into **Settings → Supabase Real-Time Sync** on both phones (using the same Workspace ID), **or**
-   - Copy `.env.example` to `.env` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` before deploying to Vercel / Netlify / Cloudflare Pages.
+2. Run [`supabase/schema.sql`](./supabase/schema.sql) once in the Supabase SQL Editor (or copy it directly from **Settings → Live Sync**).
+3. Enter the same **Project URL**, **Anon Public Key**, and **Workspace ID** in **Settings** on both phones (or configure `.env` from `.env.example`).
 
-## Installing on Mobile ("Add to Home Screen")
+## Install on Mobile ("Add to Home Screen")
 
-- **iOS (Safari)**: Tap **Share** → **Add to Home Screen**.
-- **Android (Chrome)**: Tap the **⋮** menu → **Add to Home screen / Install app**.
+- **iPhone (Safari)**: Share → **Add to Home Screen**
+- **Android (Chrome)**: ⋮ menu → **Install app**

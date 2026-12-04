@@ -1,69 +1,57 @@
--- bunch & co Tracker — Supabase schema (Campaign & Product Performance)
--- Run once in the Supabase SQL Editor to enable real-time sync between both partners' phones.
+-- bunch & co Tracker — Supabase schema (1 campaign = 1 product)
+-- Run once in the Supabase SQL Editor so Shibin & Shamil see the same live data.
 
-create table if not exists public.bunch_products (
+create table if not exists public.bunch_products_v4 (
   id text primary key,
   workspace_id text not null default 'bunch-and-co-main',
   name text not null,
-  condition text not null default 'testing'
-    check (condition in ('testing', 'winning', 'scaling', 'paused')),
+  selling_price numeric not null default 0,
+  supplier_price numeric not null default 0,
+  status text not null default 'testing'
+    check (status in ('testing', 'winning', 'scaling', 'paused')),
   is_sample boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
-create table if not exists public.bunch_logs (
+create table if not exists public.bunch_entries_v4 (
   id text primary key,
   workspace_id text not null default 'bunch-and-co-main',
-  type text not null check (type in ('campaign', 'misc_expense')),
+  kind text not null check (kind in ('daily', 'rto')),
+  product_id text not null,
   date text not null,
   note text,
-  is_sample boolean not null default false,
-  product_id text,
-  revenue numeric,
   ad_spend numeric,
-  product_cost numeric,
-  waiting_amount numeric,
+  cod_orders numeric,
+  prepaid_orders numeric,
+  selling_price numeric,
+  supplier_price numeric,
   rto_loss numeric,
+  revenue_override numeric,
+  supplier_cost_override numeric,
   amount numeric,
-  category text check (category in ('Tools', 'Shopify', 'Wallet', 'Other')),
-  paid_by text check (paid_by in ('partner1', 'partner2', 'store')),
+  is_sample boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_bunch_logs_workspace_date
-  on public.bunch_logs (workspace_id, date desc);
+create index if not exists idx_bunch_entries_v4_workspace_date
+  on public.bunch_entries_v4 (workspace_id, date desc);
 
-create table if not exists public.bunch_settings (
-  workspace_id text primary key,
-  pin text not null default '1234',
-  is_default_pin boolean not null default true,
-  partner1_name text not null default 'Partner 1',
-  partner2_name text not null default 'Partner 2',
-  updated_at timestamptz not null default now()
-);
+alter table public.bunch_products_v4 enable row level security;
+alter table public.bunch_entries_v4 enable row level security;
 
-alter table public.bunch_products enable row level security;
-alter table public.bunch_logs enable row level security;
-alter table public.bunch_settings enable row level security;
-
-drop policy if exists "workspace products access" on public.bunch_products;
-create policy "workspace products access" on public.bunch_products
+drop policy if exists "workspace products v4 access" on public.bunch_products_v4;
+create policy "workspace products v4 access" on public.bunch_products_v4
   for all using (true) with check (true);
 
-drop policy if exists "workspace logs access" on public.bunch_logs;
-create policy "workspace logs access" on public.bunch_logs
+drop policy if exists "workspace entries v4 access" on public.bunch_entries_v4;
+create policy "workspace entries v4 access" on public.bunch_entries_v4
   for all using (true) with check (true);
 
-drop policy if exists "workspace settings access" on public.bunch_settings;
-create policy "workspace settings access" on public.bunch_settings
-  for all using (true) with check (true);
+-- So realtime DELETE events include workspace_id for filtering
+alter table public.bunch_products_v4 replica identity full;
+alter table public.bunch_entries_v4 replica identity full;
 
--- Realtime: so DELETE events carry the workspace_id filter column
-alter table public.bunch_products replica identity full;
-alter table public.bunch_logs replica identity full;
-
-alter publication supabase_realtime add table public.bunch_products;
-alter publication supabase_realtime add table public.bunch_logs;
-alter publication supabase_realtime add table public.bunch_settings;
+alter publication supabase_realtime add table public.bunch_products_v4;
+alter publication supabase_realtime add table public.bunch_entries_v4;

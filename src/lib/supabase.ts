@@ -1,18 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import {
-  Product,
-  SupabaseConnectionConfig,
-  TrackerLog,
-  WorkspaceSettings,
-} from '../types';
+import { Entry, Product, SupabaseConnectionConfig } from '../types';
 
 const SUPABASE_CONFIG_STORAGE_KEY = 'bunch_co_supabase_config_v1';
 export const DEFAULT_WORKSPACE_ID = 'bunch-and-co-main';
 
 export const TABLES = {
-  products: 'bunch_products',
-  logs: 'bunch_logs',
-  settings: 'bunch_settings',
+  products: 'bunch_products_v4',
+  entries: 'bunch_entries_v4',
 } as const;
 
 export function getInitialSupabaseConfig(): SupabaseConnectionConfig | null {
@@ -69,126 +63,98 @@ export interface DbProductRow {
   id: string;
   workspace_id: string;
   name: string;
-  condition: Product['condition'];
+  selling_price: number;
+  supplier_price: number;
+  status: Product['status'];
   is_sample: boolean;
   created_at: string;
   updated_at: string;
 }
 
-export interface DbLogRow {
+export interface DbEntryRow {
   id: string;
   workspace_id: string;
-  type: TrackerLog['type'];
+  kind: Entry['kind'];
+  product_id: string;
   date: string;
   note: string | null;
-  is_sample: boolean;
-  product_id: string | null;
-  revenue: number | null;
   ad_spend: number | null;
-  product_cost: number | null;
-  waiting_amount: number | null;
+  cod_orders: number | null;
+  prepaid_orders: number | null;
+  selling_price: number | null;
+  supplier_price: number | null;
   rto_loss: number | null;
+  revenue_override: number | null;
+  supplier_cost_override: number | null;
   amount: number | null;
-  category: TrackerLog['category'] | null;
-  paid_by: TrackerLog['paidBy'] | null;
+  is_sample: boolean;
   created_at: string;
   updated_at: string;
 }
 
-export interface DbSettingsRow {
-  workspace_id: string;
-  pin: string;
-  is_default_pin: boolean;
-  partner1_name: string;
-  partner2_name: string;
-  updated_at: string;
-}
+const num = (v: number | null | undefined) =>
+  v === null || v === undefined ? undefined : Number(v);
 
-const numOrUndef = (v: number | null) => (v === null || v === undefined ? undefined : Number(v));
+export const productToRow = (p: Product, ws: string): DbProductRow => ({
+  id: p.id,
+  workspace_id: ws,
+  name: p.name,
+  selling_price: p.sellingPrice,
+  supplier_price: p.supplierPrice,
+  status: p.status,
+  is_sample: Boolean(p.isSample),
+  created_at: p.createdAt,
+  updated_at: p.updatedAt,
+});
 
-export function productToRow(p: Product, workspaceId: string): DbProductRow {
-  return {
-    id: p.id,
-    workspace_id: workspaceId,
-    name: p.name,
-    condition: p.condition,
-    is_sample: Boolean(p.isSample),
-    created_at: p.createdAt,
-    updated_at: p.updatedAt,
-  };
-}
+export const rowToProduct = (r: DbProductRow): Product => ({
+  id: r.id,
+  name: r.name,
+  sellingPrice: Number(r.selling_price) || 0,
+  supplierPrice: Number(r.supplier_price) || 0,
+  status: r.status,
+  isSample: Boolean(r.is_sample),
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
 
-export function rowToProduct(r: DbProductRow): Product {
-  return {
-    id: r.id,
-    name: r.name,
-    condition: r.condition,
-    isSample: Boolean(r.is_sample),
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
-}
+export const entryToRow = (e: Entry, ws: string): DbEntryRow => ({
+  id: e.id,
+  workspace_id: ws,
+  kind: e.kind,
+  product_id: e.productId,
+  date: e.date,
+  note: e.note ?? null,
+  ad_spend: e.adSpend ?? null,
+  cod_orders: e.codOrders ?? null,
+  prepaid_orders: e.prepaidOrders ?? null,
+  selling_price: e.sellingPrice ?? null,
+  supplier_price: e.supplierPrice ?? null,
+  rto_loss: e.rtoLoss ?? null,
+  revenue_override: e.revenueOverride ?? null,
+  supplier_cost_override: e.supplierCostOverride ?? null,
+  amount: e.amount ?? null,
+  is_sample: Boolean(e.isSample),
+  created_at: e.createdAt,
+  updated_at: e.updatedAt,
+});
 
-export function logToRow(l: TrackerLog, workspaceId: string): DbLogRow {
-  return {
-    id: l.id,
-    workspace_id: workspaceId,
-    type: l.type,
-    date: l.date,
-    note: l.note ?? null,
-    is_sample: Boolean(l.isSample),
-    product_id: l.productId ?? null,
-    revenue: l.revenue ?? null,
-    ad_spend: l.adSpend ?? null,
-    product_cost: l.productCost ?? null,
-    waiting_amount: l.waitingAmount ?? null,
-    rto_loss: l.rtoLoss ?? null,
-    amount: l.amount ?? null,
-    category: l.category ?? null,
-    paid_by: l.paidBy ?? null,
-    created_at: l.createdAt,
-    updated_at: l.updatedAt,
-  };
-}
-
-export function rowToLog(r: DbLogRow): TrackerLog {
-  return {
-    id: r.id,
-    type: r.type,
-    date: r.date,
-    note: r.note ?? undefined,
-    isSample: Boolean(r.is_sample),
-    productId: r.product_id ?? undefined,
-    revenue: numOrUndef(r.revenue),
-    adSpend: numOrUndef(r.ad_spend),
-    productCost: numOrUndef(r.product_cost),
-    waitingAmount: numOrUndef(r.waiting_amount),
-    rtoLoss: numOrUndef(r.rto_loss),
-    amount: numOrUndef(r.amount),
-    category: r.category ?? undefined,
-    paidBy: r.paid_by ?? undefined,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
-}
-
-export function settingsToRow(s: WorkspaceSettings, workspaceId: string): DbSettingsRow {
-  return {
-    workspace_id: workspaceId,
-    pin: s.pin,
-    is_default_pin: s.isDefaultPin,
-    partner1_name: s.partner1Name,
-    partner2_name: s.partner2Name,
-    updated_at: s.updatedAt,
-  };
-}
-
-export function rowToSettings(r: DbSettingsRow): WorkspaceSettings {
-  return {
-    pin: r.pin || '1234',
-    isDefaultPin: Boolean(r.is_default_pin),
-    partner1Name: r.partner1_name || 'Partner 1',
-    partner2Name: r.partner2_name || 'Partner 2',
-    updatedAt: r.updated_at,
-  };
-}
+export const rowToEntry = (r: DbEntryRow): Entry => ({
+  id: r.id,
+  kind: r.kind,
+  productId: r.product_id,
+  date: r.date,
+  note: r.note ?? undefined,
+  adSpend: num(r.ad_spend),
+  codOrders: num(r.cod_orders),
+  prepaidOrders: num(r.prepaid_orders),
+  sellingPrice: num(r.selling_price),
+  supplierPrice: num(r.supplier_price),
+  rtoLoss: num(r.rto_loss),
+  revenueOverride: num(r.revenue_override),
+  supplierCostOverride: num(r.supplier_cost_override),
+  amount: num(r.amount),
+  isSample: Boolean(r.is_sample),
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});

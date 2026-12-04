@@ -1,126 +1,98 @@
-import { Product, TrackerLog, WorkspaceSettings } from '../types';
+import { Entry, Product } from '../types';
 import { getDaysAgoDateString, getLocalDateString } from './format';
 
-export const DEFAULT_SETTINGS: WorkspaceSettings = {
-  pin: '1234',
-  isDefaultPin: true,
-  partner1Name: 'Partner 1',
-  partner2Name: 'Partner 2',
-  updatedAt: new Date(0).toISOString(),
-};
+export const FOUNDERS = ['Shibin', 'Shamil'] as const;
 
-export function createSampleData(): { products: Product[]; logs: TrackerLog[] } {
+export function createSampleData(): { products: Product[]; entries: Entry[] } {
   const now = Date.now();
   const iso = (minsAgo: number) => new Date(now - minsAgo * 60_000).toISOString();
   const today = getLocalDateString();
   const yesterday = getDaysAgoDateString(1);
   const twoDaysAgo = getDaysAgoDateString(2);
 
+  const comb = 'sample-p-hair-comb';
+  const combEn = 'sample-p-hair-comb-english';
+  const posture = 'sample-p-posture';
+
   const products: Product[] = [
     {
-      id: 'sample-p-hair-comb-main',
+      id: comb,
       name: 'Hair Comb - Main',
-      condition: 'scaling',
+      sellingPrice: 499,
+      supplierPrice: 165,
+      status: 'scaling',
       isSample: true,
-      createdAt: iso(60 * 72),
+      createdAt: iso(60 * 80),
       updatedAt: iso(60 * 2),
     },
     {
-      id: 'sample-p-hair-comb-english',
+      id: combEn,
       name: 'Hair Comb - English Ad',
-      condition: 'testing',
+      sellingPrice: 499,
+      supplierPrice: 165,
+      status: 'testing',
       isSample: true,
       createdAt: iso(60 * 30),
       updatedAt: iso(60 * 3),
     },
     {
-      id: 'sample-p-posture-reels',
-      name: 'Posture Corrector - Reels',
-      condition: 'paused',
+      id: posture,
+      name: 'Posture Corrector',
+      sellingPrice: 799,
+      supplierPrice: 290,
+      status: 'paused',
       isSample: true,
-      createdAt: iso(60 * 96),
+      createdAt: iso(60 * 100),
       updatedAt: iso(60 * 40),
     },
   ];
 
-  const logs: TrackerLog[] = [
+  const daily = (
+    id: string,
+    productId: string,
+    date: string,
+    adSpend: number,
+    codOrders: number,
+    prepaidOrders: number,
+    sellingPrice: number,
+    supplierPrice: number,
+    rtoLoss: number,
+    minsAgo: number,
+    note?: string
+  ): Entry => ({
+    id,
+    kind: 'daily',
+    productId,
+    date,
+    adSpend,
+    codOrders,
+    prepaidOrders,
+    sellingPrice,
+    supplierPrice,
+    rtoLoss: rtoLoss || undefined,
+    note,
+    isSample: true,
+    createdAt: iso(minsAgo),
+    updatedAt: iso(minsAgo),
+  });
+
+  const entries: Entry[] = [
+    daily('sample-d-1', comb, today, 5200, 28, 9, 499, 165, 650, 40, 'CBO · 3 ad sets'),
+    daily('sample-d-2', combEn, today, 2600, 6, 2, 499, 165, 0, 90, 'New English hook'),
+    daily('sample-d-3', comb, yesterday, 4800, 24, 8, 499, 165, 480, 60 * 24),
+    daily('sample-d-4', posture, twoDaysAgo, 3900, 3, 1, 799, 290, 0, 60 * 48, 'High CPC — paused'),
     {
-      id: 'sample-l-1',
-      type: 'campaign',
-      date: today,
-      productId: 'sample-p-hair-comb-main',
-      revenue: 18450,
-      adSpend: 5200,
-      productCost: 6100,
-      waitingAmount: 7800,
-      rtoLoss: 650,
-      paidBy: 'store',
-      note: 'CBO 3 ad sets • 41 orders',
-      isSample: true,
-      createdAt: iso(45),
-      updatedAt: iso(45),
-    },
-    {
-      id: 'sample-l-2',
-      type: 'campaign',
-      date: today,
-      productId: 'sample-p-hair-comb-english',
-      revenue: 3980,
-      adSpend: 2600,
-      productCost: 1350,
-      waitingAmount: 2100,
-      rtoLoss: 240,
-      paidBy: 'partner2',
-      note: 'New English hook creative • 9 orders',
-      isSample: true,
-      createdAt: iso(120),
-      updatedAt: iso(120),
-    },
-    {
-      id: 'sample-l-3',
-      type: 'misc_expense',
-      date: today,
-      amount: 1994,
-      category: 'Shopify',
-      paidBy: 'partner1',
-      note: 'Shopify Basic plan (monthly)',
-      isSample: true,
-      createdAt: iso(200),
-      updatedAt: iso(200),
-    },
-    {
-      id: 'sample-l-4',
-      type: 'campaign',
+      id: 'sample-r-1',
+      kind: 'rto',
+      productId: posture,
       date: yesterday,
-      productId: 'sample-p-hair-comb-main',
-      revenue: 15200,
-      adSpend: 4800,
-      productCost: 5000,
-      waitingAmount: 4300,
-      rtoLoss: 480,
-      paidBy: 'partner1',
-      note: 'Broad India • 34 orders',
+      amount: 360,
+      note: '2 COD parcels returned',
       isSample: true,
-      createdAt: iso(60 * 24),
-      updatedAt: iso(60 * 24),
-    },
-    {
-      id: 'sample-l-5',
-      type: 'campaign',
-      date: twoDaysAgo,
-      productId: 'sample-p-posture-reels',
-      revenue: 2400,
-      adSpend: 3900,
-      productCost: 820,
-      waitingAmount: 0,
-      rtoLoss: 360,
-      paidBy: 'partner1',
-      note: 'High CPC, low CTR — paused',
-      isSample: true,
-      createdAt: iso(60 * 48),
-      updatedAt: iso(60 * 48),
+      createdAt: iso(60 * 20),
+      updatedAt: iso(60 * 20),
     },
   ];
 
-  return { products, logs };
+  return { products, entries };
 }

@@ -1,27 +1,28 @@
 import React from 'react';
-import { LayoutGrid, Plus, Rows3 } from 'lucide-react';
-import { ActiveScreen } from '../types';
+import { LayoutGrid, Plus, Undo2 } from 'lucide-react';
+
+export type Tab = 'overview' | 'rto';
 
 interface BottomNavProps {
-  activeScreen: ActiveScreen;
-  onSelectScreen: (s: ActiveScreen) => void;
-  onQuickAdd: () => void;
+  active: Tab | null;
+  onSelect: (t: Tab) => void;
+  onPlus: () => void;
 }
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onSelectScreen, onQuickAdd }) => {
-  const item = (id: ActiveScreen, label: string, Icon: typeof LayoutGrid) => {
-    const active = activeScreen === id;
+export const BottomNav: React.FC<BottomNavProps> = ({ active, onSelect, onPlus }) => {
+  const item = (id: Tab, label: string, Icon: typeof LayoutGrid) => {
+    const isActive = active === id;
     return (
       <button
         type="button"
-        onClick={() => onSelectScreen(id)}
-        aria-current={active ? 'page' : undefined}
-        className={`flex flex-col items-center justify-center gap-1 h-full transition-colors ${
-          active ? 'text-navy' : 'text-[#94A3B8] hover:text-navy'
+        onClick={() => onSelect(id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-1 h-full min-w-0 transition-colors ${
+          isActive ? 'text-navy' : 'text-[#94A3B8]'
         }`}
       >
-        <Icon className={`w-[22px] h-[22px] ${active ? 'text-brand' : ''}`} strokeWidth={active ? 2.4 : 2} />
-        <span className="text-[11px] font-semibold">{label}</span>
+        <Icon className={`w-[22px] h-[22px] ${isActive ? 'text-brand' : ''}`} strokeWidth={isActive ? 2.4 : 2} />
+        <span className="text-[11px] font-semibold truncate">{label}</span>
       </button>
     );
   };
@@ -29,21 +30,22 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onSelectScre
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-card/95 backdrop-blur-md border-t border-line pb-safe"
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-40 bg-card/95 backdrop-blur-md border-t border-line"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="grid grid-cols-3 items-center h-[66px] px-6">
+      <div className="grid grid-cols-3 items-center h-16 px-4">
         {item('overview', 'Overview', LayoutGrid)}
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={onQuickAdd}
-            aria-label="Quick add"
-            className="-mt-8 w-[60px] h-[60px] rounded-full bg-brand text-white flex items-center justify-center shadow-cta ring-[5px] ring-app hover:brightness-105 active:scale-95 transition"
+            onClick={onPlus}
+            aria-label="Add"
+            className="-mt-8 w-[58px] h-[58px] rounded-full bg-brand text-white flex items-center justify-center shadow-cta ring-[5px] ring-app active:scale-95 transition"
           >
             <Plus className="w-7 h-7" strokeWidth={2.75} />
           </button>
         </div>
-        {item('activity', 'Activity', Rows3)}
+        {item('rto', 'RTO Losses', Undo2)}
       </div>
     </nav>
   );

@@ -9,41 +9,40 @@ import React, {
 } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import {
-  Condition,
-  DashboardMetrics,
   DateFilter,
+  Entry,
   Product,
-  ProductWithStats,
+  ProductWithTotals,
+  RtoItem,
   SupabaseConnectionConfig,
   SyncStatus,
-  TrackerLog,
-  WorkspaceSettings,
+  Totals,
 } from '../types';
-import { buildProductStats, computeMetrics, matchesDateFilter } from '../lib/format';
-import { createSampleData, DEFAULT_SETTINGS } from '../lib/sampleData';
+import {
+  buildProductTotals,
+  buildRtoItems,
+  matchesDateFilter,
+  sumEntries,
+} from '../lib/format';
+import { createSampleData } from '../lib/sampleData';
 import {
   buildSupabaseClient,
-  DbLogRow,
+  DbEntryRow,
   DbProductRow,
-  DbSettingsRow,
   DEFAULT_WORKSPACE_ID,
+  entryToRow,
   getInitialSupabaseConfig,
-  logToRow,
   persistSupabaseConfig,
   productToRow,
-  rowToLog,
+  rowToEntry,
   rowToProduct,
-  rowToSettings,
-  settingsToRow,
   TABLES,
 } from '../lib/supabase';
 
-const PRODUCTS_KEY = 'bunch_co_products_v2';
-const LOGS_KEY = 'bunch_co_logs_v2';
-const SETTINGS_KEY = 'bunch_co_settings_v2';
-const SEEDED_KEY = 'bunch_co_seeded_v2';
-const SESSION_UNLOCK_KEY = 'bunch_co_unlocked_session_v1';
-const BROADCAST_NAME = 'bunch_co_tracker_local_v2';
+const PRODUCTS_KEY = 'bunch_co_products_v4';
+const ENTRIES_KEY = 'bunch_co_entries_v4';
+const SEEDED_KEY = 'bunch_co_seeded_v4';
+const BROADCAST_NAME = 'bunch_co_tracker_local_v4';
 
 export interface ToastMessage {
   id: string;
@@ -52,31 +51,27 @@ export interface ToastMessage {
   undoAction?: () => void;
 }
 
-type LogDraft = Omit<TrackerLog, 'id' | 'createdAt' | 'updatedAt'>;
+export type ProductDraft = Pick<Product, 'name' | 'sellingPrice' | 'supplierPrice' | 'status'>;
+export type EntryDraft = Omit<Entry, 'id' | 'createdAt' | 'updatedAt'>;
 
 interface TrackerContextValue {
   products: Product[];
-  logs: TrackerLog[];
-  filteredLogs: TrackerLog[];
-  productStats: ProductWithStats[];
-  metrics: DashboardMetrics;
-  settings: WorkspaceSettings;
+  entries: Entry[];
+  filteredEntries: Entry[];
+  totals: Totals;
+  productTotals: ProductWithTotals[];
+  rtoItems: RtoItem[];
   dateFilter: DateFilter;
   setDateFilter: (f: DateFilter) => void;
 
-  isUnlocked: boolean;
-  unlockWithPin: (pin: string) => boolean;
-  lockApp: () => void;
-
-  createProduct: (name: string, condition: Condition) => Product;
-  updateProduct: (id: string, patch: Partial<Pick<Product, 'name' | 'condition'>>) => void;
+  addProduct: (draft: ProductDraft) => Product;
+  updateProduct: (id: string, patch: Partial<ProductDraft>) => void;
   deleteProduct: (id: string) => void;
 
-  addLog: (draft: LogDraft) => TrackerLog;
-  updateLog: (id: string, patch: Partial<TrackerLog>) => void;
-  deleteLog: (id: string) => void;
+  addEntry: (draft: EntryDraft) => Entry;
+  updateEntry: (id: string, patch: Partial<Entry>) => void;
+  deleteEntry: (id: string) => void;
 
-  updateSettings: (patch: Partial<WorkspaceSettings>) => void;
   clearSampleData: () => void;
   restoreSampleData: () => void;
   hasSampleData: boolean;
@@ -101,7 +96,7 @@ const newId = () =>
     ? crypto.randomUUID()
     : `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-const sortLogs = (list: TrackerLog[]) =>
+const sortEntries = (list: Entry[]) =>
   [...list].sort((a, b) =>
     a.date !== b.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)
   );
@@ -134,34 +129,30 @@ function writeJSON(key: string, value: unknown) {
   }
 }
 
-function loadInitialData(): { products: Product[]; logs: TrackerLog[] } {
+function loadInitialData(): { products: Product[]; entries: Entry[] } {
   const products = readJSON<Product[]>(PRODUCTS_KEY);
-  const logs = readJSON<TrackerLog[]>(LOGS_KEY);
-  if (Array.isArray(products) && Array.isArray(logs)) {
-    return { products: sortProducts(products), logs: sortLogs(logs) };
+  const entries = readJSON<Entry[]>(ENTRIES_KEY);
+  if (Array.isArray(products) && Array.isArray(entries)) {
+    return { products: sortProducts(products), entries: sortEntries(entries) };
   }
-  if (!localStorage.getItem(SEEDED_KEY)) {
+  let seeded = false;
+  try {
+    seeded = Boolean(localStorage.getItem(SEEDED_KEY));
+  } catch {
+    // ignore
+  }
+  if (!seeded) {
     const sample = createSampleData();
     writeJSON(PRODUCTS_KEY, sample.products);
-    writeJSON(LOGS_KEY, sample.logs);
+    writeJSON(ENTRIES_KEY, sample.entries);
     try {
       localStorage.setItem(SEEDED_KEY, 'true');
     } catch {
       // ignore
     }
-    return { products: sortProducts(sample.products), logs: sortLogs(sample.logs) };
+    return { products: sortProducts(sample.products), entries: sortEntries(sample.entries) };
   }
-  return { products: [], logs: [] };
-}
-
-function loadInitialSettings(): WorkspaceSettings {
-  const parsed = readJSON<Partial<WorkspaceSettings>>(SETTINGS_KEY);
-  if (!parsed) return DEFAULT_SETTINGS;
-  return {
-    ...DEFAULT_SETTINGS,
-    ...parsed,
-    pin: typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin) ? parsed.pin : DEFAULT_SETTINGS.pin,
-  };
+  return { products: [], entries: [] };
 }
 
 /* ---------- provider ---------- */
@@ -169,16 +160,8 @@ function loadInitialSettings(): WorkspaceSettings {
 export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = useMemo(loadInitialData, []);
   const [products, setProducts] = useState<Product[]>(initial.products);
-  const [logs, setLogs] = useState<TrackerLog[]>(initial.logs);
-  const [settings, setSettings] = useState<WorkspaceSettings>(loadInitialSettings);
+  const [entries, setEntries] = useState<Entry[]>(initial.entries);
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(SESSION_UNLOCK_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
 
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConnectionConfig | null>(
     getInitialSupabaseConfig
@@ -195,10 +178,8 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const productsRef = useRef(products);
   productsRef.current = products;
-  const logsRef = useRef(logs);
-  logsRef.current = logs;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
   const workspaceRef = useRef(supabaseConfig?.workspaceId ?? DEFAULT_WORKSPACE_ID);
   workspaceRef.current = supabaseConfig?.workspaceId ?? DEFAULT_WORKSPACE_ID;
 
@@ -214,12 +195,12 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (text: string, tone: ToastMessage['tone'] = 'neutral', undoAction?: () => void) => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       setToast({ id: newId(), text, tone, undoAction });
-      toastTimer.current = window.setTimeout(() => setToast(null), undoAction ? 4500 : 2600);
+      toastTimer.current = window.setTimeout(() => setToast(null), undoAction ? 4500 : 2500);
     },
     []
   );
 
-  /* ----- remote write helpers (no-ops in local mode) ----- */
+  /* ----- remote helpers (no-ops in local mode) ----- */
 
   const reportRemoteError = useCallback((message: string) => {
     setSyncStatus('error');
@@ -255,13 +236,13 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       void upsertRemote(TABLES.products, list.map((p) => productToRow(p, workspaceRef.current))),
     [upsertRemote]
   );
-  const pushLogs = useCallback(
-    (list: TrackerLog[]) =>
-      void upsertRemote(TABLES.logs, list.map((l) => logToRow(l, workspaceRef.current))),
+  const pushEntries = useCallback(
+    (list: Entry[]) =>
+      void upsertRemote(TABLES.entries, list.map((e) => entryToRow(e, workspaceRef.current))),
     [upsertRemote]
   );
 
-  /* ----- local commit (state + storage + cross-tab broadcast) ----- */
+  /* ----- local commit ----- */
 
   const commitProducts = useCallback((updater: (prev: Product[]) => Product[]) => {
     const next = sortProducts(updater(productsRef.current));
@@ -271,29 +252,27 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     broadcastRef.current?.postMessage({ kind: 'products', data: next });
   }, []);
 
-  const commitLogs = useCallback((updater: (prev: TrackerLog[]) => TrackerLog[]) => {
-    const next = sortLogs(updater(logsRef.current));
-    logsRef.current = next;
-    setLogs(next);
-    writeJSON(LOGS_KEY, next);
-    broadcastRef.current?.postMessage({ kind: 'logs', data: next });
+  const commitEntries = useCallback((updater: (prev: Entry[]) => Entry[]) => {
+    const next = sortEntries(updater(entriesRef.current));
+    entriesRef.current = next;
+    setEntries(next);
+    writeJSON(ENTRIES_KEY, next);
+    broadcastRef.current?.postMessage({ kind: 'entries', data: next });
   }, []);
 
-  /* ----- cross-tab sync (works without Supabase) ----- */
+  /* ----- cross-tab sync ----- */
 
   useEffect(() => {
-    if (typeof BroadcastChannel !== 'undefined') {
-      const ch = new BroadcastChannel(BROADCAST_NAME);
-      broadcastRef.current = ch;
-      ch.onmessage = (ev) => {
-        const msg = ev.data as { kind?: string; data?: unknown };
-        if (msg?.kind === 'products' && Array.isArray(msg.data)) setProducts(msg.data as Product[]);
-        if (msg?.kind === 'logs' && Array.isArray(msg.data)) setLogs(msg.data as TrackerLog[]);
-        if (msg?.kind === 'settings' && msg.data) setSettings(msg.data as WorkspaceSettings);
-      };
-    }
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(BROADCAST_NAME);
+    broadcastRef.current = ch;
+    ch.onmessage = (ev) => {
+      const msg = ev.data as { kind?: string; data?: unknown };
+      if (msg?.kind === 'products' && Array.isArray(msg.data)) setProducts(msg.data as Product[]);
+      if (msg?.kind === 'entries' && Array.isArray(msg.data)) setEntries(msg.data as Entry[]);
+    };
     return () => {
-      broadcastRef.current?.close();
+      ch.close();
       broadcastRef.current = null;
     };
   }, []);
@@ -315,52 +294,42 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setSyncStatus('connecting');
     setSyncError(null);
 
-    const applyRemoteProducts = (next: Product[]) => {
+    const applyProducts = (next: Product[]) => {
       const sorted = sortProducts(next);
       productsRef.current = sorted;
       setProducts(sorted);
       writeJSON(PRODUCTS_KEY, sorted);
     };
-    const applyRemoteLogs = (next: TrackerLog[]) => {
-      const sorted = sortLogs(next);
-      logsRef.current = sorted;
-      setLogs(sorted);
-      writeJSON(LOGS_KEY, sorted);
+    const applyEntries = (next: Entry[]) => {
+      const sorted = sortEntries(next);
+      entriesRef.current = sorted;
+      setEntries(sorted);
+      writeJSON(ENTRIES_KEY, sorted);
     };
 
     (async () => {
       try {
-        const [pRes, lRes, sRes] = await Promise.all([
+        const [pRes, eRes] = await Promise.all([
           client.from(TABLES.products).select('*').eq('workspace_id', ws),
-          client.from(TABLES.logs).select('*').eq('workspace_id', ws),
-          client.from(TABLES.settings).select('*').eq('workspace_id', ws).maybeSingle(),
+          client.from(TABLES.entries).select('*').eq('workspace_id', ws),
         ]);
         if (cancelled) return;
-        const err = pRes.error || lRes.error || sRes.error;
+        const err = pRes.error || eRes.error;
         if (err) throw new Error(err.message);
 
         const remoteProducts = (pRes.data ?? []) as DbProductRow[];
-        const remoteLogs = (lRes.data ?? []) as DbLogRow[];
+        const remoteEntries = (eRes.data ?? []) as DbEntryRow[];
 
-        if (remoteProducts.length === 0 && remoteLogs.length === 0) {
-          // Fresh workspace → seed it with whatever this phone has
+        if (remoteProducts.length === 0 && remoteEntries.length === 0) {
+          // Fresh workspace → seed it with this phone's data
           await Promise.all([
             client.from(TABLES.products).upsert(productsRef.current.map((p) => productToRow(p, ws))),
-            client.from(TABLES.logs).upsert(logsRef.current.map((l) => logToRow(l, ws))),
+            client.from(TABLES.entries).upsert(entriesRef.current.map((e) => entryToRow(e, ws))),
           ]);
         } else {
-          applyRemoteProducts(remoteProducts.map(rowToProduct));
-          applyRemoteLogs(remoteLogs.map(rowToLog));
+          applyProducts(remoteProducts.map(rowToProduct));
+          applyEntries(remoteEntries.map(rowToEntry));
         }
-
-        if (sRes.data) {
-          const s = rowToSettings(sRes.data as DbSettingsRow);
-          setSettings(s);
-          writeJSON(SETTINGS_KEY, s);
-        } else {
-          await client.from(TABLES.settings).upsert(settingsToRow(settingsRef.current, ws));
-        }
-
         if (!cancelled) {
           setSyncStatus('live');
           setSyncError(null);
@@ -368,7 +337,9 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (e) {
         if (!cancelled) {
           setSyncStatus('error');
-          setSyncError(e instanceof Error ? e.message : 'Could not reach Supabase — using local storage.');
+          setSyncError(
+            e instanceof Error ? e.message : 'Could not reach Supabase — using local storage.'
+          );
         }
       }
     })();
@@ -381,32 +352,21 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         (payload) => {
           if (payload.eventType === 'DELETE') {
             const id = (payload.old as { id?: string })?.id;
-            if (id) applyRemoteProducts(productsRef.current.filter((p) => p.id !== id));
+            if (id) applyProducts(productsRef.current.filter((p) => p.id !== id));
           } else {
-            applyRemoteProducts(upsertById(productsRef.current, rowToProduct(payload.new as DbProductRow)));
+            applyProducts(upsertById(productsRef.current, rowToProduct(payload.new as DbProductRow)));
           }
         }
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: TABLES.logs, filter: `workspace_id=eq.${ws}` },
+        { event: '*', schema: 'public', table: TABLES.entries, filter: `workspace_id=eq.${ws}` },
         (payload) => {
           if (payload.eventType === 'DELETE') {
             const id = (payload.old as { id?: string })?.id;
-            if (id) applyRemoteLogs(logsRef.current.filter((l) => l.id !== id));
+            if (id) applyEntries(entriesRef.current.filter((e) => e.id !== id));
           } else {
-            applyRemoteLogs(upsertById(logsRef.current, rowToLog(payload.new as DbLogRow)));
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: TABLES.settings, filter: `workspace_id=eq.${ws}` },
-        (payload) => {
-          if (payload.eventType !== 'DELETE') {
-            const s = rowToSettings(payload.new as DbSettingsRow);
-            setSettings(s);
-            writeJSON(SETTINGS_KEY, s);
+            applyEntries(upsertById(entriesRef.current, rowToEntry(payload.new as DbEntryRow)));
           }
         }
       )
@@ -424,21 +384,10 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   /* ----- products ----- */
 
-  const createProduct = useCallback(
-    (name: string, condition: Condition): Product => {
-      const clean = name.trim();
-      const existing = productsRef.current.find(
-        (p) => p.name.toLowerCase() === clean.toLowerCase()
-      );
+  const addProduct = useCallback(
+    (draft: ProductDraft): Product => {
       const now = new Date().toISOString();
-      if (existing) {
-        if (existing.condition === condition) return existing;
-        const updated = { ...existing, condition, updatedAt: now };
-        commitProducts((prev) => upsertById(prev, updated));
-        pushProducts([updated]);
-        return updated;
-      }
-      const product: Product = { id: newId(), name: clean, condition, createdAt: now, updatedAt: now };
+      const product: Product = { ...draft, name: draft.name.trim(), id: newId(), createdAt: now, updatedAt: now };
       commitProducts((prev) => [...prev, product]);
       pushProducts([product]);
       return product;
@@ -447,7 +396,7 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const updateProduct = useCallback(
-    (id: string, patch: Partial<Pick<Product, 'name' | 'condition'>>) => {
+    (id: string, patch: Partial<ProductDraft>) => {
       const current = productsRef.current.find((p) => p.id === id);
       if (!current) return;
       const updated: Product = {
@@ -466,133 +415,92 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (id: string) => {
       const product = productsRef.current.find((p) => p.id === id);
       if (!product) return;
-      const relatedLogs = logsRef.current.filter((l) => l.productId === id);
+      const related = entriesRef.current.filter((e) => e.productId === id);
 
       commitProducts((prev) => prev.filter((p) => p.id !== id));
-      commitLogs((prev) => prev.filter((l) => l.productId !== id));
-      void deleteRemote(TABLES.logs, relatedLogs.map((l) => l.id));
+      commitEntries((prev) => prev.filter((e) => e.productId !== id));
+      void deleteRemote(TABLES.entries, related.map((e) => e.id));
       void deleteRemote(TABLES.products, [id]);
 
       showToast(`Deleted "${product.name}"`, 'neutral', () => {
         commitProducts((prev) => upsertById(prev, product));
-        commitLogs((prev) => [...relatedLogs, ...prev.filter((l) => l.productId !== id)]);
+        commitEntries((prev) => [...related, ...prev.filter((e) => e.productId !== id)]);
         pushProducts([product]);
-        pushLogs(relatedLogs);
+        pushEntries(related);
       });
     },
-    [commitLogs, commitProducts, deleteRemote, pushLogs, pushProducts, showToast]
+    [commitEntries, commitProducts, deleteRemote, pushEntries, pushProducts, showToast]
   );
 
-  /* ----- logs ----- */
+  /* ----- entries ----- */
 
-  const addLog = useCallback(
-    (draft: LogDraft): TrackerLog => {
+  const addEntry = useCallback(
+    (draft: EntryDraft): Entry => {
       const now = new Date().toISOString();
-      const log: TrackerLog = { ...draft, id: newId(), createdAt: now, updatedAt: now };
-      commitLogs((prev) => [log, ...prev]);
-      pushLogs([log]);
-      return log;
+      const entry: Entry = { ...draft, id: newId(), createdAt: now, updatedAt: now };
+      commitEntries((prev) => [entry, ...prev]);
+      pushEntries([entry]);
+      return entry;
     },
-    [commitLogs, pushLogs]
+    [commitEntries, pushEntries]
   );
 
-  const updateLog = useCallback(
-    (id: string, patch: Partial<TrackerLog>) => {
-      const current = logsRef.current.find((l) => l.id === id);
+  const updateEntry = useCallback(
+    (id: string, patch: Partial<Entry>) => {
+      const current = entriesRef.current.find((e) => e.id === id);
       if (!current) return;
-      const updated: TrackerLog = { ...current, ...patch, id, updatedAt: new Date().toISOString() };
-      commitLogs((prev) => upsertById(prev, updated));
-      pushLogs([updated]);
+      const updated: Entry = { ...current, ...patch, id, updatedAt: new Date().toISOString() };
+      commitEntries((prev) => upsertById(prev, updated));
+      pushEntries([updated]);
     },
-    [commitLogs, pushLogs]
+    [commitEntries, pushEntries]
   );
 
-  const deleteLog = useCallback(
+  const deleteEntry = useCallback(
     (id: string) => {
-      const removed = logsRef.current.find((l) => l.id === id);
+      const removed = entriesRef.current.find((e) => e.id === id);
       if (!removed) return;
-      commitLogs((prev) => prev.filter((l) => l.id !== id));
-      void deleteRemote(TABLES.logs, [id]);
-      showToast('Entry deleted', 'neutral', () => {
-        commitLogs((prev) => upsertById(prev, removed));
-        pushLogs([removed]);
+      commitEntries((prev) => prev.filter((e) => e.id !== id));
+      void deleteRemote(TABLES.entries, [id]);
+      showToast(removed.kind === 'rto' ? 'RTO loss deleted' : 'Day log deleted', 'neutral', () => {
+        commitEntries((prev) => upsertById(prev, removed));
+        pushEntries([removed]);
       });
     },
-    [commitLogs, deleteRemote, pushLogs, showToast]
-  );
-
-  /* ----- settings ----- */
-
-  const updateSettings = useCallback(
-    (patch: Partial<WorkspaceSettings>) => {
-      const next: WorkspaceSettings = {
-        ...settingsRef.current,
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      settingsRef.current = next;
-      setSettings(next);
-      writeJSON(SETTINGS_KEY, next);
-      broadcastRef.current?.postMessage({ kind: 'settings', data: next });
-      void upsertRemote(TABLES.settings, [settingsToRow(next, workspaceRef.current)]);
-    },
-    [upsertRemote]
+    [commitEntries, deleteRemote, pushEntries, showToast]
   );
 
   /* ----- sample data ----- */
 
   const clearSampleData = useCallback(() => {
-    const sampleLogs = logsRef.current.filter((l) => l.isSample);
-    // Keep a sample product if real (non-sample) results were logged against it
-    const productsWithRealLogs = new Set(
-      logsRef.current.filter((l) => !l.isSample && l.productId).map((l) => l.productId)
+    const sampleEntries = entriesRef.current.filter((e) => e.isSample);
+    const productsWithRealEntries = new Set(
+      entriesRef.current.filter((e) => !e.isSample).map((e) => e.productId)
     );
+    // Keep a sample product if real logs were added to it
     const sampleProducts = productsRef.current.filter(
-      (p) => p.isSample && !productsWithRealLogs.has(p.id)
+      (p) => p.isSample && !productsWithRealEntries.has(p.id)
     );
-    const count = sampleLogs.length + sampleProducts.length;
-    if (count === 0) return;
+    if (sampleEntries.length + sampleProducts.length === 0) return;
 
-    const sampleLogIds = new Set(sampleLogs.map((l) => l.id));
-    const sampleProductIds = new Set(sampleProducts.map((p) => p.id));
-    commitLogs((prev) => prev.filter((l) => !sampleLogIds.has(l.id)));
-    commitProducts((prev) => prev.filter((p) => !sampleProductIds.has(p.id)));
-    void deleteRemote(TABLES.logs, [...sampleLogIds]);
-    void deleteRemote(TABLES.products, [...sampleProductIds]);
-    showToast('Sample data cleared — ready for live numbers', 'success');
-  }, [commitLogs, commitProducts, deleteRemote, showToast]);
+    const entryIds = new Set(sampleEntries.map((e) => e.id));
+    const productIds = new Set(sampleProducts.map((p) => p.id));
+    commitEntries((prev) => prev.filter((e) => !entryIds.has(e.id)));
+    commitProducts((prev) => prev.filter((p) => !productIds.has(p.id)));
+    void deleteRemote(TABLES.entries, [...entryIds]);
+    void deleteRemote(TABLES.products, [...productIds]);
+    showToast('Sample data cleared — ready for real numbers', 'success');
+  }, [commitEntries, commitProducts, deleteRemote, showToast]);
 
   const restoreSampleData = useCallback(() => {
     const sample = createSampleData();
-    const ids = new Set([...sample.products, ...sample.logs].map((x) => x.id));
+    const ids = new Set([...sample.products, ...sample.entries].map((x) => x.id));
     commitProducts((prev) => [...prev.filter((p) => !ids.has(p.id)), ...sample.products]);
-    commitLogs((prev) => [...sample.logs, ...prev.filter((l) => !ids.has(l.id))]);
+    commitEntries((prev) => [...sample.entries, ...prev.filter((e) => !ids.has(e.id))]);
     pushProducts(sample.products);
-    pushLogs(sample.logs);
-    showToast('Loaded sample campaigns', 'success');
-  }, [commitLogs, commitProducts, pushLogs, pushProducts, showToast]);
-
-  /* ----- lock ----- */
-
-  const unlockWithPin = useCallback((pin: string) => {
-    if (pin !== settingsRef.current.pin) return false;
-    setIsUnlocked(true);
-    try {
-      sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
-    } catch {
-      // ignore
-    }
-    return true;
-  }, []);
-
-  const lockApp = useCallback(() => {
-    setIsUnlocked(false);
-    try {
-      sessionStorage.removeItem(SESSION_UNLOCK_KEY);
-    } catch {
-      // ignore
-    }
-  }, []);
+    pushEntries(sample.entries);
+    showToast('Sample products loaded', 'success');
+  }, [commitEntries, commitProducts, pushEntries, pushProducts, showToast]);
 
   /* ----- supabase config ----- */
 
@@ -605,7 +513,7 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
       persistSupabaseConfig(normalized);
       setSupabaseConfig(normalized);
-      showToast('Connecting to Supabase Realtime…', 'neutral');
+      showToast('Connecting to Supabase…', 'neutral');
     },
     [showToast]
   );
@@ -613,47 +521,41 @@ export const TrackerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const disconnectSupabase = useCallback(() => {
     persistSupabaseConfig(null);
     setSupabaseConfig(null);
-    showToast('Switched to local device storage', 'neutral');
+    showToast('Switched to this-device storage', 'neutral');
   }, [showToast]);
 
   /* ----- derived ----- */
 
-  const filteredLogs = useMemo(
-    () => logs.filter((l) => matchesDateFilter(l.date, dateFilter)),
-    [logs, dateFilter]
+  const filteredEntries = useMemo(
+    () => entries.filter((e) => matchesDateFilter(e.date, dateFilter)),
+    [entries, dateFilter]
   );
-  const productStats = useMemo(
-    () => buildProductStats(products, filteredLogs, logs),
-    [products, filteredLogs, logs]
+  const totals = useMemo(() => sumEntries(filteredEntries), [filteredEntries]);
+  const productTotals = useMemo(
+    () => buildProductTotals(products, filteredEntries, entries),
+    [products, filteredEntries, entries]
   );
-  const metrics = useMemo(
-    () => computeMetrics(filteredLogs, productStats),
-    [filteredLogs, productStats]
-  );
+  const rtoItems = useMemo(() => buildRtoItems(filteredEntries), [filteredEntries]);
   const hasSampleData = useMemo(
-    () => logs.some((l) => l.isSample) || products.some((p) => p.isSample),
-    [logs, products]
+    () => entries.some((e) => e.isSample) || products.some((p) => p.isSample),
+    [entries, products]
   );
 
   const value: TrackerContextValue = {
     products,
-    logs,
-    filteredLogs,
-    productStats,
-    metrics,
-    settings,
+    entries,
+    filteredEntries,
+    totals,
+    productTotals,
+    rtoItems,
     dateFilter,
     setDateFilter,
-    isUnlocked,
-    unlockWithPin,
-    lockApp,
-    createProduct,
+    addProduct,
     updateProduct,
     deleteProduct,
-    addLog,
-    updateLog,
-    deleteLog,
-    updateSettings,
+    addEntry,
+    updateEntry,
+    deleteEntry,
     clearSampleData,
     restoreSampleData,
     hasSampleData,

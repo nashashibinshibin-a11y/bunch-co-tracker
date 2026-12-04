@@ -1,61 +1,79 @@
-export type Condition = 'testing' | 'winning' | 'scaling' | 'paused';
+export type ProductStatus = 'testing' | 'winning' | 'scaling' | 'paused';
 
-export type LogType = 'campaign' | 'misc_expense';
-
-export type PaidBy = 'partner1' | 'partner2' | 'store';
-
-export type MiscCategory = 'Tools' | 'Shopify' | 'Wallet' | 'Other';
+export type EntryKind = 'daily' | 'rto';
 
 export type DateFilter = 'today' | 'week' | 'month' | 'all';
 
-export type ActiveScreen = 'overview' | 'activity';
-
-export type ActivityFilter = 'all' | 'campaign' | 'misc_expense';
-
-/** A product or campaign line we run ads for, e.g. "Hair Comb - English Ad". */
+/** 1 campaign = 1 product */
 export interface Product {
   id: string;
   name: string;
-  condition: Condition;
+  sellingPrice: number;
+  supplierPrice: number;
+  status: ProductStatus;
   isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-/** One logged result: either a campaign/daily result for a product, or a misc expense. */
-export interface TrackerLog {
+/**
+ * Either a daily log for a product (kind = 'daily') or a standalone RTO loss (kind = 'rto').
+ * Daily logs snapshot the unit prices at the time of logging so editing a product's
+ * prices later never rewrites history.
+ */
+export interface Entry {
   id: string;
-  type: LogType;
+  kind: EntryKind;
+  productId: string;
   /** YYYY-MM-DD local date */
   date: string;
   note?: string;
-  isSample?: boolean;
 
-  // Campaign / daily result
-  productId?: string;
-  revenue?: number;
+  // Daily log
   adSpend?: number;
-  productCost?: number;
-  waitingAmount?: number;
+  codOrders?: number;
+  prepaidOrders?: number;
+  sellingPrice?: number;
+  supplierPrice?: number;
   rtoLoss?: number;
+  /** Manual overrides — when set they replace the auto-calculated value */
+  revenueOverride?: number;
+  supplierCostOverride?: number;
 
-  // Misc expense
+  // Standalone RTO loss
   amount?: number;
-  category?: MiscCategory;
 
-  /** Who paid out of pocket: the ad spend (campaign) or the expense (misc). */
-  paidBy?: PaidBy;
-
+  isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface WorkspaceSettings {
-  pin: string;
-  isDefaultPin: boolean;
-  partner1Name: string;
-  partner2Name: string;
-  updatedAt: string;
+export interface Totals {
+  adSpend: number;
+  codOrders: number;
+  prepaidOrders: number;
+  orders: number;
+  revenue: number;
+  supplierCost: number;
+  rtoLoss: number;
+  /** revenue − supplier cost − ad spend − RTO losses */
+  net: number;
+}
+
+export interface ProductWithTotals extends Product {
+  totals: Totals;
+  lastLogDate?: string;
+}
+
+/** A single row in the RTO Losses log (standalone RTO entry or RTO from a daily log). */
+export interface RtoItem {
+  key: string;
+  entry: Entry;
+  productId: string;
+  date: string;
+  amount: number;
+  note?: string;
+  source: 'rto' | 'daily';
 }
 
 export interface SupabaseConnectionConfig {
@@ -65,41 +83,3 @@ export interface SupabaseConnectionConfig {
 }
 
 export type SyncStatus = 'local' | 'connecting' | 'live' | 'error';
-
-export interface CampaignTotals {
-  revenue: number;
-  adSpend: number;
-  productCost: number;
-  waiting: number;
-  rtoLoss: number;
-  /** revenue − ad spend − product cost − RTO/loss */
-  net: number;
-  logCount: number;
-}
-
-export interface ProductWithStats extends Product {
-  stats: CampaignTotals;
-  lastLoggedDate?: string;
-}
-
-export interface DashboardMetrics {
-  revenue: number;
-  adSpend: number;
-  productCost: number;
-  miscTotal: number;
-  /** Ad spend + product/COGS + misc */
-  totalSpend: number;
-  waiting: number;
-  rtoLoss: number;
-  /** revenue − total spend − RTO/loss */
-  netProfit: number;
-  /** revenue ÷ ad spend (null when no ad spend) */
-  roas: number | null;
-  /** net profit ÷ (total spend + RTO/loss) × 100 (null when nothing spent) */
-  roi: number | null;
-  losingProducts: number;
-  losingBurn: number;
-  partner1Paid: number;
-  partner2Paid: number;
-  storePaid: number;
-}

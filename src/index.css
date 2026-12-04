@@ -37,12 +37,31 @@
   body {
     margin: 0;
     padding: 0;
+    width: 100%;
+    max-width: 100vw;
     background-color: #EEF2F7;
     color: var(--color-navy);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
     overflow-x: hidden;
     overscroll-behavior-y: none;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  input[type='date'] {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   input[type='date']::-webkit-calendar-picker-indicator {

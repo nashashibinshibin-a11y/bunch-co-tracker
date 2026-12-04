@@ -1,246 +1,212 @@
 import React from 'react';
-import {
-  ChevronRight,
-  Clock3,
-  PackagePlus,
-  ReceiptIndianRupee,
-  TrendingDown,
-  TrendingUp,
-  Undo2,
-  Wallet,
-} from 'lucide-react';
-import { ProductWithStats } from '../types';
+import { ChevronRight, Megaphone, PackagePlus, Plus, ShoppingBag, TrendingDown, TrendingUp, Undo2 } from 'lucide-react';
+import { ProductWithTotals } from '../types';
 import { useTracker } from '../context/TrackerContext';
-import { DATE_FILTER_LABEL, formatINR, formatINRCompact, formatRelativeDate } from '../lib/format';
-import { ConditionBadge } from './ui';
+import { DATE_FILTER_LABEL, formatCount, formatINR, formatINRShort, formatRelativeDate } from '../lib/format';
+import { DateFilterBar, FoundersCredit, StatusBadge } from './ui';
 
 interface OverviewScreenProps {
   onOpenProduct: (id: string) => void;
-  onAddResult: () => void;
+  onNewProduct: () => void;
+  onOpenRto: () => void;
 }
 
-export const OverviewScreen: React.FC<OverviewScreenProps> = ({ onOpenProduct, onAddResult }) => {
-  const { metrics, productStats, dateFilter, setDateFilter, logs, filteredLogs } = useTracker();
-
-  const net = metrics.netProfit;
+export const OverviewScreen: React.FC<OverviewScreenProps> = ({ onOpenProduct, onNewProduct, onOpenRto }) => {
+  const { totals, productTotals, dateFilter } = useTracker();
+  const net = totals.net;
   const isProfit = net > 0;
   const isLoss = net < 0;
+  const codPct = totals.orders > 0 ? (totals.codOrders / totals.orders) * 100 : 0;
 
   return (
-    <div className="px-4 pt-4 pb-32 space-y-3">
-      {filteredLogs.length === 0 && logs.length > 0 && (
-        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-card border border-line shadow-soft">
-          <p className="text-xs text-muted">
-            Nothing logged for <span className="font-semibold text-navy">{DATE_FILTER_LABEL[dateFilter]}</span> yet.
-          </p>
-          <button
-            type="button"
-            onClick={() => setDateFilter('all')}
-            className="shrink-0 h-8 px-3 rounded-full bg-navy text-white text-xs font-bold active:scale-95 transition"
-          >
-            Show All Time
-          </button>
-        </div>
-      )}
+    <div className="px-4 pt-3 space-y-3">
+      <DateFilterBar />
 
-      {/* ---------- Hero: Net Profit / Loss ---------- */}
+      {/* Hero: Net Profit / Loss */}
       <section aria-label="Net profit or loss" className="relative overflow-hidden rounded-3xl bg-card border border-line shadow-soft p-5">
         <div
-          className={`pointer-events-none absolute -right-16 -top-16 w-48 h-48 rounded-full blur-3xl opacity-60 ${
+          className={`pointer-events-none absolute -right-14 -top-14 w-44 h-44 rounded-full blur-3xl opacity-70 ${
             isLoss ? 'bg-loss-bg' : isProfit ? 'bg-profit-bg' : 'bg-app'
           }`}
         />
         <div className="relative">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Net Profit / Loss</span>
             <span
               className={`inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11px] font-bold ${
-                isProfit
-                  ? 'bg-profit-bg text-[#047857]'
-                  : isLoss
-                    ? 'bg-loss-bg text-[#B91C1C]'
-                    : 'bg-app text-muted'
+                isProfit ? 'bg-profit-bg text-[#047857]' : isLoss ? 'bg-loss-bg text-[#B91C1C]' : 'bg-app text-muted'
               }`}
             >
               {isProfit ? <TrendingUp className="w-3.5 h-3.5" /> : isLoss ? <TrendingDown className="w-3.5 h-3.5" /> : null}
-              {isProfit ? 'In Profit' : isLoss ? 'In Loss' : 'Break-even'}
+              {isProfit ? 'Profit' : isLoss ? 'Loss' : 'Even'}
             </span>
           </div>
-
-          <div className="flex items-end justify-between gap-3 mt-2">
-            <div
-              className={`font-display font-extrabold num tracking-tight leading-none text-[38px] ${
-                isProfit ? 'text-profit' : isLoss ? 'text-loss' : 'text-navy'
-              }`}
-            >
-              {formatINR(net, { showPlus: isProfit })}
-            </div>
-            <div className="flex gap-1.5 shrink-0 pb-1">
-              <div className="text-right px-2.5 py-1.5 rounded-xl bg-app border border-line">
-                <div className="text-[9.5px] font-bold uppercase tracking-wider text-muted">ROAS</div>
-                <div className="text-sm font-display font-bold text-navy num">
-                  {metrics.roas === null ? '—' : `${metrics.roas.toFixed(2)}x`}
-                </div>
-              </div>
-              <div className="text-right px-2.5 py-1.5 rounded-xl bg-app border border-line">
-                <div className="text-[9.5px] font-bold uppercase tracking-wider text-muted">ROI</div>
-                <div
-                  className={`text-sm font-display font-bold num ${
-                    metrics.roi === null ? 'text-navy' : metrics.roi >= 0 ? 'text-profit' : 'text-loss'
-                  }`}
-                >
-                  {metrics.roi === null ? '—' : `${metrics.roi >= 0 ? '+' : ''}${Math.round(metrics.roi)}%`}
-                </div>
-              </div>
-            </div>
+          <div
+            className={`font-display font-extrabold num tracking-tight leading-none mt-3 text-[clamp(28px,9vw,40px)] truncate ${
+              isProfit ? 'text-profit' : isLoss ? 'text-loss' : 'text-navy'
+            }`}
+          >
+            {formatINR(net, { showPlus: isProfit })}
           </div>
-
-          <p className="text-[11.5px] text-muted mt-3 num">
-            {formatINR(metrics.revenue)} revenue − {formatINR(metrics.totalSpend)} spend
-            {metrics.rtoLoss > 0 && <> − {formatINR(metrics.rtoLoss)} RTO</>}
-          </p>
+          <p className="text-[11.5px] text-muted mt-2">{DATE_FILTER_LABEL[dateFilter]} · all products</p>
         </div>
       </section>
 
-      {/* ---------- 2x2 metric grid ---------- */}
-      <section aria-label="Key metrics" className="grid grid-cols-2 gap-3">
-        <MetricTile
-          icon={<ReceiptIndianRupee className="w-4 h-4" />}
-          iconClass="bg-[#EEF2FF] text-navy"
-          label="Total Revenue"
-          value={formatINRCompact(metrics.revenue)}
-          sub={`${metrics.roas === null ? '—' : `${metrics.roas.toFixed(1)}x`} on ads`}
-        />
-        <MetricTile
-          icon={<Wallet className="w-4 h-4" />}
+      {/* Ad Spend + RTO */}
+      <div className="grid grid-cols-2 gap-3">
+        <Tile
+          icon={<Megaphone className="w-4 h-4" />}
           iconClass="bg-[#FFF1EA] text-brand"
-          label="Total Spend"
-          value={formatINRCompact(metrics.totalSpend)}
-          sub={`Ads ${formatINRCompact(metrics.adSpend)} · COGS ${formatINRCompact(metrics.productCost)}${
-            metrics.miscTotal > 0 ? ` · Misc ${formatINRCompact(metrics.miscTotal)}` : ''
-          }`}
+          label="Total Ad Spend"
+          value={formatINRShort(totals.adSpend)}
         />
-        <MetricTile
-          icon={<Clock3 className="w-4 h-4" />}
-          iconClass="bg-pending-bg text-pending"
-          label="Waiting / Pending"
-          value={formatINRCompact(metrics.waiting)}
-          valueClass={metrics.waiting > 0 ? 'text-[#B45309]' : undefined}
-          sub="COD & settlements due"
-        />
-        <MetricTile
+        <Tile
           icon={<Undo2 className="w-4 h-4" />}
           iconClass="bg-loss-bg text-loss"
-          label="Total Loss / RTO"
-          value={formatINRCompact(metrics.rtoLoss)}
-          valueClass={metrics.rtoLoss > 0 ? 'text-loss' : undefined}
-          sub={
-            metrics.losingProducts > 0
-              ? `${metrics.losingProducts} losing · ${formatINRCompact(metrics.losingBurn)} burn`
-              : 'No losing campaigns'
-          }
+          label="Total RTO Losses"
+          value={formatINRShort(totals.rtoLoss)}
+          valueClass={totals.rtoLoss > 0 ? 'text-loss' : undefined}
+          onClick={onOpenRto}
         />
-      </section>
+      </div>
 
-      {/* ---------- Product condition list ---------- */}
-      <section aria-label="Product condition" className="pt-2">
-        <div className="flex items-center justify-between px-1 mb-2.5">
-          <h2 className="font-display text-[15px] font-bold text-navy">Product Condition</h2>
-          <span className="text-[11px] font-medium text-muted">
-            {productStats.length} {productStats.length === 1 ? 'campaign' : 'campaigns'} · {DATE_FILTER_LABEL[dateFilter]}
+      {/* Orders */}
+      <section aria-label="Total orders" className="rounded-2xl bg-card border border-line shadow-soft p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#EEF2FF] text-navy flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-semibold text-muted">Total Orders</span>
+          </div>
+          <span className="font-display text-[26px] font-bold text-navy num leading-none">{formatCount(totals.orders)}</span>
+        </div>
+        <div className="h-2 rounded-full bg-app overflow-hidden flex mt-3.5">
+          <div className="bg-navy transition-all" style={{ width: `${codPct}%` }} />
+          <div className="bg-brand transition-all" style={{ width: `${totals.orders > 0 ? 100 - codPct : 0}%` }} />
+        </div>
+        <div className="flex items-center justify-between mt-2 text-[12px]">
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="w-2 h-2 rounded-full bg-navy" /> COD
+            <span className="font-bold text-navy num">{formatCount(totals.codOrders)}</span>
+          </span>
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="w-2 h-2 rounded-full bg-brand" /> Prepaid
+            <span className="font-bold text-navy num">{formatCount(totals.prepaidOrders)}</span>
           </span>
         </div>
+      </section>
 
-        {productStats.length === 0 ? (
+      {/* Products */}
+      <section aria-label="Products" className="pt-3">
+        <div className="flex items-center justify-between gap-2 px-0.5 mb-2.5">
+          <h2 className="font-display text-[16px] font-bold text-navy">
+            Products <span className="text-muted font-semibold text-sm">({productTotals.length})</span>
+          </h2>
           <button
             type="button"
-            onClick={onAddResult}
-            className="w-full p-6 rounded-2xl border-2 border-dashed border-line bg-card text-center active:scale-[0.99] transition"
+            onClick={onNewProduct}
+            className="h-9 px-3.5 rounded-full bg-brand text-white text-[12.5px] font-bold inline-flex items-center gap-1 shadow-cta active:scale-95 transition"
           >
-            <PackagePlus className="w-6 h-6 text-brand mx-auto" />
+            <Plus className="w-4 h-4" strokeWidth={2.75} /> New Product
+          </button>
+        </div>
+
+        {productTotals.length === 0 ? (
+          <button
+            type="button"
+            onClick={onNewProduct}
+            className="w-full p-7 rounded-2xl border-2 border-dashed border-line bg-card text-center active:scale-[0.99] transition"
+          >
+            <PackagePlus className="w-7 h-7 text-brand mx-auto" />
             <p className="text-sm font-bold text-navy mt-2">Add your first product</p>
-            <p className="text-xs text-muted mt-0.5">Log a campaign result to start tracking its condition.</p>
+            <p className="text-xs text-muted mt-0.5">1 campaign = 1 product. Log its numbers daily.</p>
           </button>
         ) : (
           <div className="space-y-2.5">
-            {productStats.map((p) => (
+            {productTotals.map((p) => (
               <ProductCard key={p.id} product={p} onClick={() => onOpenProduct(p.id)} />
             ))}
           </div>
         )}
       </section>
+
+      <FoundersCredit className="pt-5 pb-2" />
     </div>
   );
 };
 
-const MetricTile: React.FC<{
+const Tile: React.FC<{
   icon: React.ReactNode;
   iconClass: string;
   label: string;
   value: string;
   valueClass?: string;
-  sub: string;
-}> = ({ icon, iconClass, label, value, valueClass, sub }) => (
-  <div className="rounded-2xl bg-card border border-line shadow-soft p-3.5 min-w-0">
-    <div className="flex items-center gap-2">
-      <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconClass}`}>{icon}</span>
-      <span className="text-[11px] font-semibold text-muted leading-tight">{label}</span>
-    </div>
-    <div className={`font-display text-[22px] font-bold num mt-2 leading-none truncate ${valueClass ?? 'text-navy'}`}>
-      {value}
-    </div>
-    <div className="text-[10.5px] text-[#94A3B8] mt-1.5 truncate num">{sub}</div>
-  </div>
-);
+  onClick?: () => void;
+}> = ({ icon, iconClass, label, value, valueClass, onClick }) => {
+  const Comp = onClick ? 'button' : 'div';
+  return (
+    <Comp
+      {...(onClick ? { type: 'button' as const, onClick } : {})}
+      className={`text-left rounded-2xl bg-card border border-line shadow-soft p-4 min-w-0 ${
+        onClick ? 'active:scale-[0.98] transition' : ''
+      }`}
+    >
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconClass}`}>{icon}</span>
+      <div className="text-[12px] font-semibold text-muted mt-3 truncate">{label}</div>
+      <div className={`font-display text-[clamp(19px,6vw,24px)] font-bold num leading-tight mt-0.5 truncate ${valueClass ?? 'text-navy'}`}>
+        {value}
+      </div>
+    </Comp>
+  );
+};
 
-const ProductCard: React.FC<{ product: ProductWithStats; onClick: () => void }> = ({ product, onClick }) => {
-  const { stats } = product;
-  const spend = stats.adSpend + stats.productCost;
-  const hasData = stats.logCount > 0;
-
+const ProductCard: React.FC<{ product: ProductWithTotals; onClick: () => void }> = ({ product, onClick }) => {
+  const t = product.totals;
+  const hasData = t.orders > 0 || t.adSpend > 0 || t.rtoLoss > 0;
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`w-full text-left rounded-2xl bg-card border border-line shadow-soft p-3.5 active:scale-[0.99] transition hover:border-[#CBD5E1] ${
-        product.condition === 'paused' ? 'opacity-80' : ''
+      className={`w-full text-left rounded-2xl bg-card border border-line shadow-soft p-4 active:scale-[0.99] transition ${
+        product.status === 'paused' ? 'opacity-80' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-[14px] font-bold text-navy truncate">{product.name}</h3>
-          <p className="text-[10.5px] text-[#94A3B8] mt-0.5">
-            {product.lastLoggedDate ? `Last logged ${formatRelativeDate(product.lastLoggedDate)}` : 'No results logged yet'}
+          <h3 className="text-[15px] font-bold text-navy truncate">{product.name}</h3>
+          <p className="text-[11px] text-[#94A3B8] mt-0.5 truncate num">
+            {formatINR(product.sellingPrice)} sell · {formatINR(product.supplierPrice)} cost
+            {product.lastLogDate ? ` · ${formatRelativeDate(product.lastLogDate)}` : ''}
           </p>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <ConditionBadge condition={product.condition} />
+        <div className="flex items-center gap-0.5 shrink-0">
+          <StatusBadge status={product.status} />
           <ChevronRight className="w-4 h-4 text-[#CBD5E1]" />
         </div>
       </div>
-
-      <div className="grid grid-cols-3 mt-3 pt-3 border-t border-line/80">
-        <MiniStat label="Spend" value={hasData ? formatINRCompact(spend) : '—'} />
-        <MiniStat label="Revenue" value={hasData ? formatINRCompact(stats.revenue) : '—'} />
-        <MiniStat
-          label={stats.net < 0 ? 'Net Loss' : 'Net Profit'}
-          value={hasData ? formatINRCompact(stats.net, { showPlus: true }) : '—'}
-          valueClass={!hasData ? undefined : stats.net >= 0 ? 'text-profit' : 'text-loss'}
-          align="right"
+      <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-line">
+        <Mini label="Orders" value={hasData ? formatCount(t.orders) : '—'} />
+        <Mini label="Spend" value={hasData ? formatINRShort(t.adSpend) : '—'} />
+        <Mini
+          label={t.net < 0 ? 'Net Loss' : 'Net Profit'}
+          value={hasData ? formatINRShort(t.net, { showPlus: true }) : '—'}
+          valueClass={!hasData ? undefined : t.net >= 0 ? 'text-profit' : 'text-loss'}
+          right
         />
       </div>
     </button>
   );
 };
 
-const MiniStat: React.FC<{ label: string; value: string; valueClass?: string; align?: 'left' | 'right' }> = ({
+const Mini: React.FC<{ label: string; value: string; valueClass?: string; right?: boolean }> = ({
   label,
   value,
   valueClass,
-  align = 'left',
+  right,
 }) => (
-  <div className={align === 'right' ? 'text-right' : ''}>
-    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{label}</div>
-    <div className={`text-[14px] font-display font-bold num mt-0.5 ${valueClass ?? 'text-navy'}`}>{value}</div>
+  <div className={`min-w-0 ${right ? 'text-right' : ''}`}>
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] truncate">{label}</div>
+    <div className={`text-[15px] font-display font-bold num mt-0.5 truncate ${valueClass ?? 'text-navy'}`}>{value}</div>
   </div>
 );
